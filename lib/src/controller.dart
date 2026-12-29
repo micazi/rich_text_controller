@@ -106,6 +106,11 @@ class RichTextController extends TextEditingController {
     final matches = <String>{};
     List<Map<String, List<int>>> matchIndex = [];
 
+    if (targetMatches.isEmpty) {
+      return super.buildTextSpan(
+          context: context, style: style, withComposing: withComposing);
+    }
+
     // Get or create the combined regex
     final allRegex = _getCombinedRegex(targetMatches);
 
@@ -114,7 +119,7 @@ class RichTextController extends TextEditingController {
 
     // Handle IME composing region
     if (withComposing &&
-        value.composing.isValid &&
+        value.isComposingRangeValid &&
         !value.composing.isCollapsed) {
       return _handleComposingText(style, allMatches, matches, matchIndex);
     }
@@ -161,15 +166,17 @@ class RichTextController extends TextEditingController {
           nonComposingText, style, allMatches, matches, matchIndex, 0));
     }
 
-    // Add the composing text with the appropriate style
+    // A preedit can contain ordinary text unrelated to any highlight rule.
     final composingText = text.substring(composingStart, composingEnd);
-    final matchedItem = _findMatchedItemForText(composingText);
+    final isMatch = allMatches.any(
+        (match) => match.start == composingStart && match.end == composingEnd);
+    final composingStyle = isMatch
+        ? _findMatchedItemForText(composingText).style
+        : style ?? const TextStyle();
 
     children.add(TextSpan(
       text: composingText,
-      style: matchedItem.style.copyWith(
-          decoration:
-              TextDecoration.underline), // Apply underline to composing text
+      style: composingStyle.copyWith(decoration: TextDecoration.underline),
     ));
 
     // Add text after the composing region

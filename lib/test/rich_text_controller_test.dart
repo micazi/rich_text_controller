@@ -221,7 +221,58 @@ void main() {
       final composingSpan = textSpan.children!.whereType<TextSpan>().firstWhere(
           (span) => span.style?.decoration == TextDecoration.underline);
 
-      expect(composingSpan, isNotNull);
+      expect(composingSpan.style?.color, Colors.red);
+    });
+
+    test('unmatched Japanese preedit uses the field style', () {
+      const base = TextStyle(color: Colors.black, fontSize: 17);
+      final controller = RichTextController(
+        targetMatches: [
+          MatchTargetItem.text('highlight',
+              style: const TextStyle(
+                  color: Colors.blue, fontWeight: FontWeight.bold)),
+        ],
+        onMatch: (_) {},
+      );
+      addTearDown(controller.dispose);
+      controller.value = const TextEditingValue(
+        text: '😀かな highlight',
+        selection: TextSelection.collapsed(offset: 4),
+        composing: TextRange(start: 2, end: 4),
+      );
+
+      TextSpan build() => controller.buildTextSpan(
+          context: mockContext, style: base, withComposing: true);
+      final preedit = build();
+      expect(preedit.toPlainText(), controller.text);
+      final spans = preedit.children!.whereType<TextSpan>();
+      final marked = spans.singleWhere((span) => span.text == 'かな');
+      expect(marked.style, base.copyWith(decoration: TextDecoration.underline));
+      expect(spans.last.style?.color, Colors.blue);
+
+      controller.clearComposing();
+      final committed = build();
+      expect(committed.toPlainText(), controller.text);
+      expect(committed.children!.whereType<TextSpan>().first.style, base);
+    });
+
+    test('preedit without a base style or any targets still gets an underline',
+        () {
+      final controller = RichTextController(targetMatches: [], onMatch: (_) {});
+      addTearDown(controller.dispose);
+      controller.value = const TextEditingValue(
+        text: 'あ',
+        composing: TextRange(start: 0, end: 1),
+      );
+      final span =
+          controller.buildTextSpan(context: mockContext, withComposing: true);
+      expect(span.toPlainText(), 'あ');
+      expect(
+        span.children!.whereType<TextSpan>().any((child) =>
+            child.text == 'あ' &&
+            child.style?.decoration == TextDecoration.underline),
+        isTrue,
+      );
     });
 
     test('Backspace deletion behavior', () {
