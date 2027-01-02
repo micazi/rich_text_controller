@@ -434,12 +434,24 @@ class RichTextController extends TextEditingController {
     });
 
     final resolved = <_ResolvedMatch>[];
+    final seenByTarget = <int, Set<String>>{};
     int lastEnd = 0;
     for (final candidate in candidates) {
-      if (candidate.start >= lastEnd) {
-        resolved.add(candidate);
-        lastEnd = candidate.end;
+      if (candidate.start < lastEnd) continue;
+
+      if (candidate.item.highlightOnce) {
+        final seen = seenByTarget.putIfAbsent(
+          candidate.targetIndex,
+          () => <String>{},
+        );
+        final isCaseSensitive = candidate.item.regex?.isCaseSensitive ?? true;
+        final key =
+            isCaseSensitive ? candidate.text : candidate.text.toLowerCase();
+        if (!seen.add(key)) continue;
       }
+
+      resolved.add(candidate);
+      lastEnd = candidate.end;
     }
     return resolved;
   }

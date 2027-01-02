@@ -4,7 +4,7 @@ import 'package:flutter/widgets.dart';
 ///
 /// This class defines how specific text patterns or exact strings should be matched
 /// and styled within a `RichText` widget. It also supports additional behaviors like
-/// inline matching, deletion on backspace, and tap callbacks.
+/// inline matching, deletion on backspace, single-occurrence highlighting, and tap callbacks.
 class MatchTargetItem {
   /// The exact text to match. Either [text] or [regex] must be provided, but not both.
   final String? text;
@@ -21,19 +21,15 @@ class MatchTargetItem {
   /// Whether the pattern can match within words (inline matching).
   final bool allowInlineMatching;
 
+  /// Whether each distinct matched word/text for this target should only be highlighted once.
+  final bool highlightOnce;
+
   /// A callback function that is triggered when the matched text is tapped.
   final Function(String match)? onTap;
 
   /// Creates a new [MatchTargetItem] instance.
   ///
   /// Either [text] or [regex] must be provided, but not both.
-  ///
-  /// - [text]: The exact text to match.
-  /// - [regex]: The regular expression to match.
-  /// - [style]: The text style to apply to the matched text.
-  /// - [allowInlineMatching]: Whether the pattern can match within words. Defaults to `false`.
-  /// - [deleteOnBack]: Whether the entire matched text should be deleted on backspace. Defaults to `false`.
-  /// - [onTap]: A callback function triggered when the matched text is tapped.
   ///
   /// Throws an [ArgumentError] if both [text] and [regex] are provided or if neither is provided.
   MatchTargetItem({
@@ -42,25 +38,19 @@ class MatchTargetItem {
     required this.style,
     this.allowInlineMatching = false,
     this.deleteOnBack = false,
+    this.highlightOnce = false,
     this.onTap,
   }) {
     validate();
   }
 
   /// Creates a [MatchTargetItem] from a RegExp pattern string.
-  ///
-  /// - [pattern]: The regular expression pattern as a string.
-  /// - [style]: The text style to apply to the matched text.
-  /// - [allowInlineMatching]: Whether the pattern can match within words. Defaults to `false`.
-  /// - [deleteOnBack]: Whether the entire matched text should be deleted on backspace. Defaults to `false`.
-  /// - [onTap]: A callback function triggered when the matched text is tapped.
-  ///
-  /// Returns a new [MatchTargetItem] configured with the provided pattern.
   factory MatchTargetItem.pattern(
     String pattern, {
     required TextStyle style,
     bool allowInlineMatching = false,
     bool deleteOnBack = false,
+    bool highlightOnce = false,
     Function(String match)? onTap,
   }) {
     return MatchTargetItem(
@@ -68,24 +58,18 @@ class MatchTargetItem {
       style: style,
       allowInlineMatching: allowInlineMatching,
       deleteOnBack: deleteOnBack,
+      highlightOnce: highlightOnce,
       onTap: onTap,
     );
   }
 
   /// Creates a [MatchTargetItem] specifically for exact text matching.
-  ///
-  /// - [text]: The exact text to match.
-  /// - [style]: The text style to apply to the matched text.
-  /// - [allowInlineMatching]: Whether the pattern can match within words. Defaults to `false`.
-  /// - [deleteOnBack]: Whether the entire matched text should be deleted on backspace. Defaults to `false`.
-  /// - [onTap]: A callback function triggered when the matched text is tapped.
-  ///
-  /// Returns a new [MatchTargetItem] configured with the provided text.
   factory MatchTargetItem.text(
     String text, {
     required TextStyle style,
     bool allowInlineMatching = false,
     bool deleteOnBack = false,
+    bool highlightOnce = false,
     Function(String match)? onTap,
   }) {
     return MatchTargetItem(
@@ -93,6 +77,7 @@ class MatchTargetItem {
       style: style,
       allowInlineMatching: allowInlineMatching,
       deleteOnBack: deleteOnBack,
+      highlightOnce: highlightOnce,
       onTap: onTap,
     );
   }
@@ -120,21 +105,13 @@ class MatchTargetItem {
   }
 
   /// Creates a copy of this [MatchTargetItem] with optional parameter overrides.
-  ///
-  /// - [text]: Overrides the exact text to match.
-  /// - [regex]: Overrides the regular expression to match.
-  /// - [style]: Overrides the text style to apply to the matched text.
-  /// - [allowInlineMatching]: Overrides whether the pattern can match within words.
-  /// - [deleteOnBack]: Overrides whether the entire matched text should be deleted on backspace.
-  /// - [onTap]: Overrides the callback function triggered when the matched text is tapped.
-  ///
-  /// Returns a new [MatchTargetItem] with the updated configuration.
   MatchTargetItem copyWith({
     String? text,
     RegExp? regex,
     TextStyle? style,
     bool? allowInlineMatching,
     bool? deleteOnBack,
+    bool? highlightOnce,
     Function(String match)? onTap,
   }) {
     return MatchTargetItem(
@@ -143,6 +120,7 @@ class MatchTargetItem {
       style: style ?? this.style,
       allowInlineMatching: allowInlineMatching ?? this.allowInlineMatching,
       deleteOnBack: deleteOnBack ?? this.deleteOnBack,
+      highlightOnce: highlightOnce ?? this.highlightOnce,
       onTap: onTap ?? this.onTap,
     );
   }
@@ -150,7 +128,8 @@ class MatchTargetItem {
   @override
   String toString() {
     return 'MatchTargetItem(text: $text, regex: $regex, style: $style, '
-        'allowInlineMatching: $allowInlineMatching, deleteOnBack: $deleteOnBack, onTap: $onTap)';
+        'allowInlineMatching: $allowInlineMatching, deleteOnBack: $deleteOnBack, '
+        'highlightOnce: $highlightOnce, onTap: $onTap)';
   }
 
   @override
@@ -166,6 +145,7 @@ class MatchTargetItem {
         other.style == style &&
         other.allowInlineMatching == allowInlineMatching &&
         other.deleteOnBack == deleteOnBack &&
+        other.highlightOnce == highlightOnce &&
         other.onTap == onTap;
   }
 
@@ -181,6 +161,7 @@ class MatchTargetItem {
       style,
       allowInlineMatching,
       deleteOnBack,
+      highlightOnce,
       onTap,
     );
   }

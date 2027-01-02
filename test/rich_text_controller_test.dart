@@ -369,5 +369,43 @@ void main() {
 
       expect(initialState != controller.toString(), true);
     });
+
+    test('highlightOnce highlights only the first occurrence (#57)', () {
+      final controller = RichTextController(
+        targetMatches: [
+          MatchTargetItem.text(
+            'hospital',
+            style: const TextStyle(color: Colors.red),
+            highlightOnce: true,
+          ),
+          MatchTargetItem(
+            regex: RegExp(r'care', caseSensitive: false),
+            style: const TextStyle(color: Colors.green),
+            highlightOnce: true,
+          ),
+        ],
+      );
+
+      controller.text = 'hospital and hospital, CARE and care';
+      final span = controller.buildTextSpan(
+        context: mockContext,
+        style: const TextStyle(color: Colors.black),
+        withComposing: false,
+      );
+
+      final redSpans = span.children!
+          .whereType<TextSpan>()
+          .where((s) => s.style?.color == Colors.red)
+          .toList();
+      final greenSpans = span.children!
+          .whereType<TextSpan>()
+          .where((s) => s.style?.color == Colors.green)
+          .toList();
+
+      expect(redSpans.length, 1);
+      expect(redSpans.first.text, 'hospital');
+      expect(greenSpans.length, 1);
+      expect(greenSpans.first.text, 'CARE');
+    });
   });
 }
