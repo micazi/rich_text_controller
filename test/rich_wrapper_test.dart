@@ -1,7 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import '../rich_text_controller.dart';
+import 'package:rich_text_controller/rich_text_controller.dart';
 
 void main() {
   group('RichWrapper', () {

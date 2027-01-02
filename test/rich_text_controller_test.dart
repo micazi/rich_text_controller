@@ -1,16 +1,15 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/gestures.dart';
-
-import '../rich_text_controller.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rich_text_controller/rich_text_controller.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
   group('RichTextController Tests', () {
     late BuildContext mockContext;
 
     setUp(() {
-      // Create a mock BuildContext
       mockContext = MaterialApp(home: Container()).createElement();
     });
 
@@ -39,7 +38,59 @@ void main() {
 
       expect(matches, contains('test'));
       expect(matchIndices.length, 1);
-      expect(textSpan.children!.length, 3); // Before match, match, after match
+      expect(textSpan.children!.length, 3);
+    });
+
+    test('onMatch is optional (#53)', () {
+      final controller = RichTextController(
+        targetMatches: [
+          MatchTargetItem.text(
+            'hello',
+            style: const TextStyle(color: Colors.blue),
+          ),
+        ],
+      );
+
+      controller.text = 'hello world';
+      final span = controller.buildTextSpan(
+        context: mockContext,
+        style: const TextStyle(),
+        withComposing: false,
+      );
+
+      expect(span.children!.length, 2);
+      final first = span.children!.first as TextSpan;
+      expect(first.text, 'hello');
+      expect(first.style?.color, Colors.blue);
+    });
+
+    test('Empty targetMatches or empty text does not throw (#52, #58)', () {
+      final emptyTargets = RichTextController(targetMatches: []);
+      emptyTargets.text = 'some text';
+
+      final span1 = emptyTargets.buildTextSpan(
+        context: mockContext,
+        style: const TextStyle(color: Colors.black),
+        withComposing: false,
+      );
+      expect(span1.text, 'some text');
+      expect(span1.style?.color, Colors.black);
+
+      final emptyText = RichTextController(
+        targetMatches: [
+          MatchTargetItem.text(
+            'test',
+            style: const TextStyle(color: Colors.red),
+          ),
+        ],
+      );
+      emptyText.text = '';
+      final span2 = emptyText.buildTextSpan(
+        context: mockContext,
+        style: const TextStyle(color: Colors.black),
+        withComposing: false,
+      );
+      expect(span2.text, '');
     });
 
     test('Multiple pattern matching', () {
@@ -54,7 +105,6 @@ void main() {
             style: const TextStyle(color: Colors.red),
           ),
         ],
-        onMatch: (_) {},
       );
 
       controller.text = 'hello world';
@@ -65,23 +115,31 @@ void main() {
         withComposing: false,
       );
 
-      expect(textSpan.children!.length, 3); // 'hello', space, 'world'
+      expect(textSpan.children!.length, 3);
     });
 
-    test('Regex pattern matching', () {
+    test('Regex pattern matching including symbols and alternations (#56)', () {
       final matches = <String>[];
 
       final controller = RichTextController(
         targetMatches: [
           MatchTargetItem(
-            regex: RegExp(r'\d+'),
+            regex: RegExp(r'#[a-zA-Z0-9_]+'),
+            style: const TextStyle(color: Colors.blue),
+          ),
+          MatchTargetItem(
+            regex: RegExp(r'@[a-zA-Z0-9_]+'),
             style: const TextStyle(color: Colors.green),
+          ),
+          MatchTargetItem(
+            regex: RegExp(r'foo|bar', caseSensitive: false),
+            style: const TextStyle(color: Colors.orange),
           ),
         ],
         onMatch: (m) => matches.addAll(m),
       );
 
-      controller.text = 'Number 123 and 456';
+      controller.text = 'Check #flutter @micazi FOO and Bar';
 
       controller.buildTextSpan(
         context: mockContext,
@@ -89,8 +147,61 @@ void main() {
         withComposing: false,
       );
 
-      expect(matches, contains('123'));
-      expect(matches, contains('456'));
+      expect(matches, containsAll(['#flutter', '@micazi', 'FOO', 'Bar']));
+    });
+
+    test('Japanese text matching (#55)', () {
+      final controller = RichTextController(
+        targetMatches: [
+          MatchTargetItem.text(
+            'こんにちは',
+            style: const TextStyle(color: Colors.purple),
+          ),
+        ],
+      );
+
+      controller.text = 'テストこんにちは世界';
+      final span = controller.buildTextSpan(
+        context: mockContext,
+        style: const TextStyle(color: Colors.black),
+        withComposing: false,
+      );
+
+      final matched = span.children!
+          .whereType<TextSpan>()
+          .firstWhere((s) => s.text == 'こんにちは');
+      expect(matched.style?.color, Colors.purple);
+    });
+
+    test('Unmatched IME composing text uses base style, not first target (#54)',
+        () {
+      const baseStyle = TextStyle(color: Colors.black);
+      final controller = RichTextController(
+        targetMatches: [
+          MatchTargetItem.text(
+            'special',
+            style: const TextStyle(color: Colors.red),
+          ),
+        ],
+      );
+
+      controller.value = const TextEditingValue(
+        text: 'あいう',
+        composing: TextRange(start: 0, end: 3),
+      );
+
+      final textSpan = controller.buildTextSpan(
+        context: mockContext,
+        style: baseStyle,
+        withComposing: true,
+      );
+
+      final composingSpan = textSpan.children!.whereType<TextSpan>().firstWhere(
+            (span) => span.style?.decoration == TextDecoration.underline,
+          );
+
+      expect(composingSpan.text, 'あいう');
+      expect(composingSpan.style?.color, Colors.black);
     });
 
     test('Tap callback functionality', () {
@@ -104,7 +215,6 @@ void main() {
             onTap: (text) => tappedText = text,
           ),
         ],
-        onMatch: (_) {},
       );
 
       controller.text = 'Please clickme now';
@@ -115,27 +225,24 @@ void main() {
         withComposing: false,
       );
 
-      // Find the clickable span
       final clickableSpan = textSpan.children!
           .whereType<TextSpan>()
           .firstWhere((span) => span.recognizer != null);
 
-      // Simulate tap
       (clickableSpan.recognizer as TapGestureRecognizer).onTap!();
 
       expect(tappedText, equals('clickme'));
+      controller.dispose();
     });
 
-    test('Dynamic target matches update', () {
-      final controller = RichTextController(
-        targetMatches: [
-          MatchTargetItem(
-            text: 'initial',
-            style: const TextStyle(color: Colors.red),
-          ),
-        ],
-        onMatch: (_) {},
-      );
+    test('Dynamic target matches update works with unmodifiable list', () {
+      final initial = List<MatchTargetItem>.unmodifiable([
+        MatchTargetItem(
+          text: 'initial',
+          style: const TextStyle(color: Colors.red),
+        ),
+      ]);
+      final controller = RichTextController(targetMatches: initial);
 
       controller.updateTargetMatches([
         MatchTargetItem(
@@ -152,7 +259,6 @@ void main() {
         withComposing: false,
       );
 
-      // Verify the new pattern is matched
       final matchedSpan = textSpan.children!
           .whereType<TextSpan>()
           .firstWhere((span) => span.style?.color == Colors.blue);
@@ -168,12 +274,11 @@ void main() {
             style: const TextStyle(color: Colors.red),
           ),
         ],
-        onMatch: (_) {},
         regExpMultiLine: false,
       );
 
       controller.text = 'test\ntest';
-      var initialMatches = controller
+      final initialMatches = controller
           .buildTextSpan(
             context: mockContext,
             style: const TextStyle(),
@@ -183,7 +288,7 @@ void main() {
           .length;
 
       controller.updateRegExpProperties(multiLine: true);
-      var updatedMatches = controller
+      final updatedMatches = controller
           .buildTextSpan(
             context: mockContext,
             style: const TextStyle(),
@@ -195,36 +300,7 @@ void main() {
       expect(initialMatches != updatedMatches, true);
     });
 
-    test('IME composing region handling', () {
-      final controller = RichTextController(
-        targetMatches: [
-          MatchTargetItem(
-            text: 'test',
-            style: const TextStyle(color: Colors.red),
-          ),
-        ],
-        onMatch: (_) {},
-      );
-
-      controller.value = const TextEditingValue(
-        text: 'This is a test',
-        composing: TextRange(start: 10, end: 14),
-      );
-
-      final textSpan = controller.buildTextSpan(
-        context: mockContext,
-        style: const TextStyle(),
-        withComposing: true,
-      );
-
-      // Verify composing region has underline decoration
-      final composingSpan = textSpan.children!.whereType<TextSpan>().firstWhere(
-          (span) => span.style?.decoration == TextDecoration.underline);
-
-      expect(composingSpan, isNotNull);
-    });
-
-    test('Backspace deletion behavior', () {
+    testWidgets('Backspace deletion removes matched token', (tester) async {
       final controller = RichTextController(
         targetMatches: [
           MatchTargetItem(
@@ -233,29 +309,30 @@ void main() {
             deleteOnBack: true,
           ),
         ],
-        onMatch: (_) {},
       );
 
-      controller.text = 'Please delete me';
-      controller.buildTextSpan(
-        context: mockContext,
-        style: const TextStyle(),
-        withComposing: false,
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: TextField(controller: controller),
+          ),
+        ),
       );
-      controller.selection =
-          const TextSelection.collapsed(offset: 12); // End of 'delete'
 
-      // Simulate backspace
-      'Please delete m';
-      controller.buildTextSpan(
-        context: mockContext,
-        style: const TextStyle(),
-        withComposing: false,
+      controller.value = const TextEditingValue(
+        text: 'Please delete me',
+        selection: TextSelection.collapsed(offset: 13),
       );
-      // Wait for post-frame callback
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        expect(controller.text, equals('Please  me'));
-      });
+      await tester.pump();
+
+      controller.value = const TextEditingValue(
+        text: 'Please delet me',
+        selection: TextSelection.collapsed(offset: 12),
+      );
+      await tester.pump();
+
+      expect(controller.text, equals('Please  me'));
+      controller.dispose();
     });
 
     test('Cache invalidation', () {
@@ -266,7 +343,6 @@ void main() {
             style: const TextStyle(color: Colors.red),
           ),
         ],
-        onMatch: (_) {},
       );
 
       controller.text = 'This is a test';
@@ -276,8 +352,7 @@ void main() {
         withComposing: false,
       );
 
-      // Access private fields for testing cache
-      final initialRegex = controller.toString();
+      final initialState = controller.toString();
 
       controller.updateTargetMatches([
         MatchTargetItem(
@@ -292,9 +367,7 @@ void main() {
         withComposing: false,
       );
 
-      final updatedRegex = controller.toString();
-
-      expect(initialRegex != updatedRegex, true);
+      expect(initialState != controller.toString(), true);
     });
   });
 }

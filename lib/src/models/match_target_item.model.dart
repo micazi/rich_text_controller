@@ -159,6 +159,10 @@ class MatchTargetItem {
 
     return other.text == text &&
         other.regex?.pattern == regex?.pattern &&
+        other.regex?.isCaseSensitive == regex?.isCaseSensitive &&
+        other.regex?.isMultiLine == regex?.isMultiLine &&
+        other.regex?.isDotAll == regex?.isDotAll &&
+        other.regex?.isUnicode == regex?.isUnicode &&
         other.style == style &&
         other.allowInlineMatching == allowInlineMatching &&
         other.deleteOnBack == deleteOnBack &&
@@ -170,6 +174,10 @@ class MatchTargetItem {
     return Object.hash(
       text,
       regex?.pattern,
+      regex?.isCaseSensitive,
+      regex?.isMultiLine,
+      regex?.isDotAll,
+      regex?.isUnicode,
       style,
       allowInlineMatching,
       deleteOnBack,

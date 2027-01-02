@@ -9,9 +9,8 @@ The `RichTextController` package allows you to easily highlight and style specif
 Below is a simple example of using `RichTextController` with both string and regex-based matches:
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:rich_text_controller/rich_text_controller.dart';
-import 'package:rich_text_controller/models/match_target_item.dart';
 
 void main() {
   runApp(const MyApp());
@@ -22,29 +21,54 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return const MaterialApp(
       home: RichTextExample(),
     );
   }
 }
 
-class RichTextExample extends StatelessWidget {
-  RichTextExample({Key? key}) : super(key: key);
+class RichTextExample extends StatefulWidget {
+  const RichTextExample({super.key});
 
-  // Define your target matches
-  final targetMatches = [
-    MatchTargetItem.text(
-      'highlight', // Match exact text
-      style: const TextStyle(color: Colors.blue, fontWeight: FontWeight.bold),
-    ),
-    MatchTargetItem.pattern(
-      r'\bFlutter\b', // Match the word "Flutter"
-      style: const TextStyle(color: Colors.green),
-      onTap: (match) {
-        print('Tapped on match: $match');
+  @override
+  State<RichTextExample> createState() => _RichTextExampleState();
+}
+
+class _RichTextExampleState extends State<RichTextExample> {
+  late final RichTextController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = RichTextController(
+      text: 'Type "highlight" or "Flutter" here!',
+      targetMatches: [
+        MatchTargetItem.text(
+          'highlight',
+          style: const TextStyle(
+            color: Colors.blue,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        MatchTargetItem.pattern(
+          r'\bFlutter\b',
+          style: const TextStyle(color: Colors.green),
+          onTap: (match) {
+            debugPrint('Tapped on match: $match');
+          },
+        ),
+      ],
+      onMatch: (matches) {
+        debugPrint('Matched: $matches');
       },
-    ),
-  ];
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -53,13 +77,7 @@ class RichTextExample extends StatelessWidget {
       body: Padding(
         padding: const EdgeInsets.all(16.0),
         child: TextField(
-          controller: RichTextController(
-            text: 'Type "highlight" or "Flutter" here!',
-            targetMatches: targetMatches,
-            onMatch: (matches) {
-              print('Matched: $matches');
-            },
-          ),
+          controller: _controller,
           maxLines: null,
           decoration: const InputDecoration(
             hintText: 'Start typing...',
@@ -77,13 +95,13 @@ class RichTextExample extends StatelessWidget {
 ## Key Features Highlighted in the Example
 
 1. **Matching Exact Text**  
-   Use `MatchTargetItem.text` to match specific strings like `"highlight"` and style them.  
+   Use `MatchTargetItem.text` to match specific strings like `"highlight"` and style them.
 
 2. **Regex Matching**  
-   Use `MatchTargetItem.pattern` to match patterns (e.g., `\bFlutter\b`) and apply styles.  
+   Use `MatchTargetItem.pattern` to match patterns (e.g., `\bFlutter\b`) and apply styles.
 
 3. **Interactive Callbacks**  
-   Add `onTap` for actions triggered when users tap on matches.  
+   Add `onTap` for actions triggered when users tap on matches.
 
 4. **Dynamic Text Styling**  
    The styles are applied dynamically as the user types.
@@ -92,5 +110,4 @@ class RichTextExample extends StatelessWidget {
 
 Feel free to explore additional features like dynamic updates to `targetMatches` using `updateTargetMatches` or handling IME composition for complex text inputs.
 
-That's it! 🎉  
-Check the documentation for more advanced use cases and configurations.
+That's it! Check the documentation for more advanced use cases and configurations.

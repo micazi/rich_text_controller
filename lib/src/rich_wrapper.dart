@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'controller.dart';
 import 'models/match_target_item.model.dart';
 
@@ -41,19 +41,19 @@ class RichWrapper extends StatefulWidget {
   /// and its corresponding indices in the text.
   final Function(List<Map<String, List<int>>>)? onMatchIndex;
 
-  /// Whether to delete the entire matched text when the backspace key is pressed.
+  /// Deprecated: configure `deleteOnBack` directly on individual [MatchTargetItem] instances.
+  @Deprecated(
+    'Set deleteOnBack on individual MatchTargetItem instances instead.',
+  )
   final bool? deleteOnBack;
 
-  /// Controls the `dotAll` property of the [RegExp] used for pattern matching.
-  /// When `true`, the `.` in the regex will match newline characters.
+  /// Controls the `dotAll` property merged into each compiled [RegExp].
   final bool regExpDotAll;
 
-  /// Controls the `multiLine` property of the [RegExp] used for pattern matching.
-  /// When `true`, the `^` and `$` anchors will match the start and end of lines.
+  /// Controls the `multiLine` property merged into each compiled [RegExp].
   final bool regExpMultiLine;
 
-  /// Controls the `unicode` property of the [RegExp] used for pattern matching.
-  /// When `true`, the regex will support Unicode character properties.
+  /// Controls the `unicode` property merged into each compiled [RegExp].
   final bool regExpUnicode;
 
   /// A builder function that returns a widget (typically a [TextField] or [TextFormField])
@@ -61,22 +61,15 @@ class RichWrapper extends StatefulWidget {
   final Widget Function(RichTextController controller) child;
 
   /// Creates a new [RichWrapper] instance.
-  ///
-  /// - [initialText]: The initial text to display in the text field.
-  /// - [targetMatches]: A list of [MatchTargetItem] objects defining the patterns to match.
-  /// - [onMatch]: A callback triggered when matches are found.
-  /// - [onMatchIndex]: A callback triggered with the indices of matches.
-  /// - [deleteOnBack]: Whether to delete entire matches on backspace. Defaults to `false`.
-  /// - [regExpDotAll]: Controls the `dotAll` property of the regex. Defaults to `false`.
-  /// - [regExpMultiLine]: Controls the `multiLine` property of the regex. Defaults to `false`.
-  /// - [regExpUnicode]: Controls the `unicode` property of the regex. Defaults to `false`.
-  /// - [child]: A builder function that returns a widget using the [RichTextController].
   const RichWrapper({
     super.key,
     this.initialText,
     required this.targetMatches,
     this.onMatch,
     this.onMatchIndex,
+    @Deprecated(
+      'Set deleteOnBack on individual MatchTargetItem instances instead.',
+    )
     this.deleteOnBack = false,
     this.regExpDotAll = false,
     this.regExpMultiLine = false,
@@ -97,13 +90,12 @@ class _RichWrapperState extends State<RichWrapper> {
     _initializeController();
   }
 
-  /// Initializes the [RichTextController] with the provided parameters.
   void _initializeController() {
     _controller = RichTextController(
       text: widget.initialText ?? '',
       targetMatches: widget.targetMatches,
-      onMatch: widget.onMatch ?? (_) {},
-      onMatchIndex: widget.onMatchIndex ?? (_) {},
+      onMatch: widget.onMatch,
+      onMatchIndex: widget.onMatchIndex,
       regExpDotAll: widget.regExpDotAll,
       regExpMultiLine: widget.regExpMultiLine,
       regExpUnicode: widget.regExpUnicode,
@@ -114,14 +106,13 @@ class _RichWrapperState extends State<RichWrapper> {
   void didUpdateWidget(covariant RichWrapper oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    // Update controller text if initialText changes
     if (oldWidget.initialText != widget.initialText) {
       _controller.text = widget.initialText ?? '';
     }
 
-    // Update target matches and regex properties if necessary
-    bool shouldUpdateMatches = oldWidget.targetMatches != widget.targetMatches;
-    bool shouldUpdateRegExp = oldWidget.regExpDotAll != widget.regExpDotAll ||
+    final shouldUpdateMatches =
+        !_listEquals(oldWidget.targetMatches, widget.targetMatches);
+    final shouldUpdateRegExp = oldWidget.regExpDotAll != widget.regExpDotAll ||
         oldWidget.regExpMultiLine != widget.regExpMultiLine ||
         oldWidget.regExpUnicode != widget.regExpUnicode;
 
@@ -136,6 +127,15 @@ class _RichWrapperState extends State<RichWrapper> {
         unicode: widget.regExpUnicode,
       );
     }
+  }
+
+  bool _listEquals<T>(List<T> a, List<T> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (int i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 
   @override
